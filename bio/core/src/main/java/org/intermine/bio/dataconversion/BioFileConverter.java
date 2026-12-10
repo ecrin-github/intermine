@@ -12,6 +12,7 @@ package org.intermine.bio.dataconversion;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Hashtable;
 import java.util.Map;
 import java.util.Set;
 
@@ -24,13 +25,13 @@ import org.intermine.objectstore.ObjectStoreException;
 import org.intermine.xml.full.Item;
 
 /**
- * A FileConverter that automatically sets the dataSets collection of objects as they are stored.
+ * A FileConverter that automatically sets the dataSets collection of objects as
+ * they are stored.
  *
  * @author Kim Rutherford
  */
 
-public abstract class BioFileConverter extends FileConverter
-{
+public abstract class BioFileConverter extends FileConverter {
     private final Map<String, String> dataSets = new HashMap<String, String>();
     private final Map<String, String> dataSources = new HashMap<String, String>();
     private Set<String> synonyms = new HashSet<String>();
@@ -40,13 +41,14 @@ public abstract class BioFileConverter extends FileConverter
 
     /**
      * Create a new BioFileConverter.
-     * @param writer the Writer used to output the resultant items
-     * @param model the data model
+     * 
+     * @param writer         the Writer used to output the resultant items
+     * @param model          the data model
      * @param dataSourceName the DataSource name
-     * @param dataSetTitle the DataSet title
+     * @param dataSetTitle   the DataSet title
      */
-    public BioFileConverter (ItemWriter writer, Model model, String dataSourceName,
-                             String dataSetTitle) {
+    public BioFileConverter(ItemWriter writer, Model model, String dataSourceName,
+            String dataSetTitle) {
         super(writer, model);
         String dataSource = null;
         String dataSet = null;
@@ -58,17 +60,17 @@ public abstract class BioFileConverter extends FileConverter
         setStoreHook(new BioStoreHook(model, dataSet, dataSource, sequenceOntologyRefId));
     }
 
-
     /**
      * Create a new BioFileConverter.
-     * @param writer the Writer used to output the resultant items
-     * @param model the data model
+     * 
+     * @param writer         the Writer used to output the resultant items
+     * @param model          the data model
      * @param dataSourceName the DataSource name
-     * @param dataSetTitle the DataSet title
-     * @param licence URL pointing to licence information
+     * @param dataSetTitle   the DataSet title
+     * @param licence        URL pointing to licence information
      */
-    public BioFileConverter (ItemWriter writer, Model model, String dataSourceName,
-                             String dataSetTitle, String licence) {
+    public BioFileConverter(ItemWriter writer, Model model, String dataSourceName,
+            String dataSetTitle, String licence) {
         super(writer, model);
         String dataSource = null;
         String dataSet = null;
@@ -82,14 +84,15 @@ public abstract class BioFileConverter extends FileConverter
 
     /**
      * Create a new BioFileConverter.
-     * @param writer the Writer used to output the resultant items
-     * @param model the data model
+     * 
+     * @param writer         the Writer used to output the resultant items
+     * @param model          the data model
      * @param dataSourceName the DataSource name
-     * @param dataSetTitle the DataSet title
-     * @param storeOntology if TRUE, store ontology as normal
-     * @param licence URL pointing to licence information
+     * @param dataSetTitle   the DataSet title
+     * @param storeOntology  if TRUE, store ontology as normal
+     * @param licence        URL pointing to licence information
      */
-    public BioFileConverter (ItemWriter writer, Model model, String dataSourceName,
+    public BioFileConverter(ItemWriter writer, Model model, String dataSourceName,
             String dataSetTitle, String licence, boolean storeOntology) {
         super(writer, model);
         String dataSource = null;
@@ -107,10 +110,29 @@ public abstract class BioFileConverter extends FileConverter
 
     /**
      * Create a new BioFileConverter.
-     * @param writer the Writer used to output the resultant items
-     * @param model the data model
+     * 
+     * @param writer     the Writer used to output the resultant items
+     * @param model      the data model
+     * @param properties the properties used to create the DataSet and DataSource
+     *                   items
      */
-    public BioFileConverter (ItemWriter writer, Model model) {
+    public BioFileConverter(ItemWriter writer, Model model, Hashtable<String, String> properties) {
+        super(writer, model);
+        String dataSource = null;
+        String dataSet = null;
+        sequenceOntologyRefId = BioConverterUtil.getOntology(this);
+        dataSource = this.getDataSource(properties);
+        dataSet = this.getDataSet(properties, dataSource);
+        setStoreHook(new BioStoreHook(model, dataSet, dataSource, sequenceOntologyRefId));
+    }
+
+    /**
+     * Create a new BioFileConverter.
+     * 
+     * @param writer the Writer used to output the resultant items
+     * @param model  the data model
+     */
+    public BioFileConverter(ItemWriter writer, Model model) {
         super(writer, model);
         sequenceOntologyRefId = BioConverterUtil.getOntology(this);
         setStoreHook(new BioStoreHook(model, "", "", sequenceOntologyRefId));
@@ -127,9 +149,10 @@ public abstract class BioFileConverter extends FileConverter
     }
 
     /**
-     * Return a DataSource item for the given title
+     * Return a DataSource ref for the given title
+     * 
      * @param name the DataSource name
-     * @return the DataSource Item
+     * @return the DataSource ref
      */
     public String getDataSource(String name) {
         if (name == null) {
@@ -151,9 +174,40 @@ public abstract class BioFileConverter extends FileConverter
     }
 
     /**
+     * Return a DataSource ref with the given properties.
+     *
+     * @param properties the properties used to create the DataSource item
+     * @return the DataSource Item
+     */
+    public String getDataSource(Hashtable<String, String> properties) {
+        String name = properties.getOrDefault("datasource.name", null);
+
+        if (name == null) {
+            throw new RuntimeException("Missing \"datasource.name\" property");
+        }
+
+        String refId = dataSources.get(name);
+        if (refId == null) {
+            Item dataSource = createItem("DataSource");
+            dataSource.setAttribute("name", name);
+            dataSource.setAttributeIfNotNull("description", properties.getOrDefault("datasource.description", null));
+            dataSource.setAttributeIfNotNull("url", properties.getOrDefault("dataset.url", null));
+
+            try {
+                store(dataSource);
+            } catch (ObjectStoreException e) {
+                throw new RuntimeException("failed to store DataSource with name: " + name, e);
+            }
+            refId = dataSource.getIdentifier();
+            dataSources.put(name, refId);
+        }
+        return refId;
+    }
+
+    /**
      * Return a DataSet ref with the given details.
      *
-     * @param title the DataSet title
+     * @param title           the DataSet title
      * @param dataSourceRefId the DataSource referenced by the the DataSet
      * @return the DataSet Item
      */
@@ -164,9 +218,9 @@ public abstract class BioFileConverter extends FileConverter
     /**
      * Return a DataSet ref with the given details.
      *
-     * @param title the DataSet title
+     * @param title           the DataSet title
      * @param dataSourceRefId the DataSource referenced by the the DataSet
-     * @param licence URL pointing to the licence for this data set
+     * @param licence         URL pointing to the licence for this data set
      * @return the DataSet Item
      */
     public String getDataSet(String title, String dataSourceRefId, String licence) {
@@ -181,7 +235,7 @@ public abstract class BioFileConverter extends FileConverter
             try {
                 store(dataSet);
             } catch (ObjectStoreException e) {
-                throw new RuntimeException("failed to store DataSet with title: " + title, e);
+                throw new RuntimeException("failed to store DataSet with name: " + title, e);
             }
             refId = dataSet.getIdentifier();
             dataSets.put(title, refId);
@@ -190,32 +244,73 @@ public abstract class BioFileConverter extends FileConverter
     }
 
     /**
-     * Create a new Synonym.  Keeps a map of already processed synonyms, ignores duplicates.
-     * The "store" param should be true only if the subject has already been stored.  Storing a
+     * Return a DataSet ref with the given properties.
+     *
+     * @param properties the properties used to create the DataSet item
+     * @return the DataSet Item
+     */
+    public String getDataSet(Hashtable<String, String> properties, String dataSourceRefId) {
+        String name = properties.getOrDefault("dataset.name", null);
+
+        if (name == null) {
+            throw new RuntimeException("Missing \"dataset.name\" property");
+        }
+
+        String refId = dataSets.get(name);
+        if (refId == null) {
+            Item dataSet = createItem("DataSet");
+            dataSet.setAttribute("name", name);
+            dataSet.setAttributeIfNotNull("licence", properties.getOrDefault("dataset.licence", null));
+            dataSet.setAttributeIfNotNull("description", properties.getOrDefault("dataset.description", null));
+            dataSet.setAttributeIfNotNull("url", properties.getOrDefault("dataset.url", null));
+            dataSet.setAttributeIfNotNull("version", properties.getOrDefault("dataset.version", null));
+
+            dataSet.setReference("dataSource", dataSourceRefId);
+            try {
+                store(dataSet);
+            } catch (ObjectStoreException e) {
+                throw new RuntimeException("failed to store DataSet with name: " + name, e);
+            }
+            refId = dataSet.getIdentifier();
+            dataSets.put(name, refId);
+        }
+        return refId;
+    }
+
+    /**
+     * Create a new Synonym. Keeps a map of already processed synonyms, ignores
+     * duplicates.
+     * The "store" param should be true only if the subject has already been stored.
+     * Storing a
      * synonym first can signficantly slow down the build process.
-     * @param item object
+     * 
+     * @param item  object
      * @param value the Synonym value
      * @param store if true, will store item
      * @throws ObjectStoreException if the synonym can't be stored
      * @return the synonym item or null if this is a duplicate
      */
     public Item createSynonym(Item item, String value, boolean store)
-        throws ObjectStoreException {
+            throws ObjectStoreException {
         return createSynonym(item.getIdentifier(), value, store);
     }
 
     /**
-     * Create a new Synonym.  Keeps a map of already processed synonyms, ignores duplicates.
-     * The "store" param should be true only if the subject has already been stored.  Storing a
+     * Create a new Synonym. Keeps a map of already processed synonyms, ignores
+     * duplicates.
+     * The "store" param should be true only if the subject has already been stored.
+     * Storing a
      * synonym first can signficantly slow down the build process.
-     * @param subjectId id representing the object (eg. Gene) this synonym describes.
-     * @param value the Synonym value
-     * @param store if true, will store item
+     * 
+     * @param subjectId id representing the object (eg. Gene) this synonym
+     *                  describes.
+     * @param value     the Synonym value
+     * @param store     if true, will store item
      * @throws ObjectStoreException if the synonym can't be stored
      * @return the synonym item or null if this is a duplicate
      */
     public Item createSynonym(String subjectId, String value, boolean store)
-        throws ObjectStoreException {
+            throws ObjectStoreException {
         if (StringUtils.isEmpty(value)) {
             return null;
         }
@@ -234,19 +329,23 @@ public abstract class BioFileConverter extends FileConverter
     }
 
     /**
-     * Create a new CrossReference.  Keeps a map of already processed items, ignores duplicates.
-     * The "store" param should be true only if the subject has already been stored.  Storing a
+     * Create a new CrossReference. Keeps a map of already processed items, ignores
+     * duplicates.
+     * The "store" param should be true only if the subject has already been stored.
+     * Storing a
      * CrossReference first can signficantly slow down the build process.
-     * @param subjectId id representing the object (eg. Gene) this CrossReference describes.
-     * @param value identifier
+     * 
+     * @param subjectId  id representing the object (eg. Gene) this CrossReference
+     *                   describes.
+     * @param value      identifier
      * @param dataSource external database
-     * @param store if true, will store item
+     * @param store      if true, will store item
      * @throws ObjectStoreException if the synonym can't be stored
      * @return the synonym item or null if this is a duplicate
      */
     public Item createCrossReference(String subjectId, String value, String dataSource,
             boolean store)
-        throws ObjectStoreException {
+            throws ObjectStoreException {
         if (StringUtils.isEmpty(value)) {
             return null;
         }
@@ -267,6 +366,7 @@ public abstract class BioFileConverter extends FileConverter
 
     /**
      * The Organism item created from the taxon id passed to the constructor.
+     * 
      * @param taxonId NCBI taxonomy id of organism to create
      * @return the refId representing the Organism Item
      */
@@ -288,12 +388,14 @@ public abstract class BioFileConverter extends FileConverter
 
     /**
      * Make a Location between a Feature and a Chromosome.
-     * @param chromosomeId Chromosome Item identifier
+     * 
+     * @param chromosomeId      Chromosome Item identifier
      * @param sequenceFeatureId the Item identifier of the feature
-     * @param startString the start position
-     * @param endString the end position
-     * @param strand the strand
-     * @param store if true the location item will be saved in the database
+     * @param startString       the start position
+     * @param endString         the end position
+     * @param strand            the strand
+     * @param store             if true the location item will be saved in the
+     *                          database
      * @return the new Location object
      */
     protected Item makeLocation(String chromosomeId, String sequenceFeatureId, String startString,
