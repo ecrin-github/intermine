@@ -14,6 +14,8 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.lang.reflect.Constructor;
+import java.util.Hashtable;
+import java.util.Properties;
 
 import org.apache.log4j.Logger;
 import org.apache.tools.ant.BuildException;
@@ -35,16 +37,18 @@ import org.intermine.objectstore.ObjectStoreWriterFactory;
  * @author Matthew Wakeling
  * @author Thomas Riley
  */
-public class FileConverterTask extends ConverterTask
-{
+public class FileConverterTask extends ConverterTask {
     protected static final Logger LOG = Logger.getLogger(FileConverterTask.class);
 
     protected FileSet fileSet;
     protected String clsName;
+    protected Properties bioSourceProperties;
 
     /**
      * Set the source specific subclass of FileConverter to run
+     * 
      * @param clsName name of converter class to run
+     * @throws Exception
      */
     public void setClsName(String clsName) {
         this.clsName = clsName;
@@ -52,6 +56,7 @@ public class FileConverterTask extends ConverterTask
 
     /**
      * Set the data fileset
+     * 
      * @param fileSet the fileset
      */
     public void addFileSet(FileSet fileSet) {
@@ -60,6 +65,7 @@ public class FileConverterTask extends ConverterTask
 
     /**
      * Run the task
+     * 
      * @throws BuildException if a problem occurs
      */
     public void execute() {
@@ -90,12 +96,13 @@ public class FileConverterTask extends ConverterTask
             Class<?> c = Class.forName(clsName);
             if (!FileConverter.class.isAssignableFrom(c)) {
                 throw new IllegalArgumentException("Class (" + clsName + ") is not a subclass"
-                                             + "of org.intermine.dataconversion.FileConverter.");
+                        + "of org.intermine.dataconversion.FileConverter.");
             }
 
-            Constructor<?> m = c.getConstructor(new Class[] {ItemWriter.class, Model.class});
-            FileConverter converter =
-                (FileConverter) m.newInstance(new Object[] {writer, model});
+            Constructor<?> m = c
+                    .getConstructor(new Class[] { ItemWriter.class, Model.class, Hashtable.class });
+            FileConverter converter = (FileConverter) m
+                    .newInstance(new Object[] { writer, model, this.getProject().getProperties() });
 
             configureDynamicAttributes(converter);
 
@@ -106,7 +113,7 @@ public class FileConverterTask extends ConverterTask
             }
             for (int i = 0; i < files.length; i++) {
                 File f = new File(ds.getBasedir(), files[i]);
-                System.err .println("Processing file: " + f.getPath());
+                System.err.println("Processing file: " + f.getPath());
                 converter.setCurrentFile(f);
                 FileReader fr = null;
                 BufferedReader br = null;
