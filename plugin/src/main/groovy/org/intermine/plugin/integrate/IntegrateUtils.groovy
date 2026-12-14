@@ -12,21 +12,26 @@ class IntegrateUtils {
     org.intermine.plugin.project.Project imProject
     String buildResourcesMainDir
     BioSourceProperties bioSourceProperties
+    AntBuilder ant
 
     IntegrateUtils(Project gradleProject, org.intermine.plugin.project.Project imProject) {
         this.gradleProject = gradleProject
         this.imProject = imProject
+        this.ant = new AntBuilder()
         bioSourceProperties = new BioSourceProperties(imProject, gradleProject)
 
         SourceSetContainer sourceSets = (SourceSetContainer) gradleProject.getProperties().get("sourceSets")
         buildResourcesMainDir = sourceSets.getByName("main").getOutput().resourcesDir
+
+        // Set global properties
+        this.imProject.getProperties().each { prop ->
+            this.ant.project.setProperty(prop.name, prop.value)
+        }
     }
 
     protected preRetrieveSingleSource = { sourceName ->
         if (bioSourceProperties.preRetrieveExists(sourceName)) {
             println "Pre-retrieving " + sourceName
-            def ant = new AntBuilder()
-
             ant.taskdef(name: 'preRetrieve', classname: bioSourceProperties.getPreRetrieveClassName(sourceName)) {
                 classpath {
                     dirset(dir: gradleProject.getBuildDir().getAbsolutePath())
@@ -43,6 +48,7 @@ class IntegrateUtils {
     protected retrieveSingleSource = {sourceName ->
         Source source = imProject.sources.get(sourceName)
         Properties bioSourceProperties = bioSourceProperties.getBioSourceProperties(sourceName)
+
         if (bioSourceProperties.containsKey("have.file.custom.tgt")) {
             retrieveTgtFromCustomFile(source, bioSourceProperties)
         } else if (bioSourceProperties.containsKey("have.db.tgt")) {
@@ -62,8 +68,7 @@ class IntegrateUtils {
     }
 
     protected retrieveTgtFromCustomFile = {Source source, Properties bioSourceProperties  ->
-        def ant = new AntBuilder()
-        //set dynamic properties
+        // Set user properties
         source.userProperties.each { prop ->
             if (!"src.data.dir".equals(prop.name)) {
                 ant.project.setProperty(prop.name, prop.value)
@@ -80,6 +85,7 @@ class IntegrateUtils {
         if (includes == null || includes == "") {
             includes = "*"
         }
+
         ant.convertFile(clsName: bioSourceProperties.getProperty("converter.class"),
                 osName: "osw." + COMMON_OS_PREFIX + "-tgt-items", modelName: "genomic") {
             fileset(dir: BioSourceProperties.getUserProperty(source, "src.data.dir"),
@@ -89,7 +95,6 @@ class IntegrateUtils {
     }
 
     def retrieveTgtFromDB = {Source source, Properties bioSourceProperties ->
-        def ant = new AntBuilder()
         source.userProperties.each { prop ->
             if (!"src.data.dir".equals(prop.name)) {
                 ant.project.setProperty(prop.name, prop.value)
@@ -109,7 +114,6 @@ class IntegrateUtils {
     }
 
     def retrieveTgtFromCustomDir = {Source source, Properties bioSourceProperties ->
-        def ant = new AntBuilder()
         //set dynamic properties
         source.userProperties.each { prop ->
             if (!"src.data.dir".equals(prop.name)) {
@@ -129,7 +133,6 @@ class IntegrateUtils {
     }
 
     def retrieveTgtFromXMLFile = {Source source, Properties bioSourceProperties ->
-        def ant = new AntBuilder()
         def includes = BioSourceProperties.getUserProperty(source, "src.data.dir.includes")
         if (includes == null || includes == "") {
             includes = "*.xml"
@@ -162,7 +165,6 @@ class IntegrateUtils {
     }
 
     def retrieveTgtFromLargeXMLFile = {Source source, Properties bioSourceProperties ->
-        def ant = new AntBuilder()
         def includes = BioSourceProperties.getUserProperty(source, "src.data.dir.includes")
         if (includes == null || includes == "") {
             includes = "*.xml"
@@ -190,7 +192,6 @@ class IntegrateUtils {
     }
 
     def retrieveFromGFF3 = {Source source, Properties bioSourceProperties ->
-        def ant = new AntBuilder()
         //set dynamic properties
         source.userProperties.each { prop ->
             if (!"src.data.dir".equals(prop.name)) {
@@ -231,8 +232,6 @@ class IntegrateUtils {
     }
 
     def retrieveFromOBO = {Source source, Properties bioSourceProperties ->
-        def ant = new AntBuilder()
-
         //set dynamic properties
         source.userProperties.each { prop ->
             if (!"src.data.dir".equals(prop.name)) {
@@ -274,7 +273,6 @@ class IntegrateUtils {
         //TODO manage duplicate
         Properties props = bioSourceProperties.getBioSourceProperties(source.name)
         String classname;
-        def ant = new AntBuilder()
         if (props.containsKey("have.file.custom.direct")) {
             //set property change property name, fasta.idSuffix -> idSuffix)
             source.userProperties.each { prop ->

@@ -22,31 +22,36 @@ import org.apache.tools.ant.Project;
 import org.apache.tools.ant.Task;
 
 /**
- * An ant task that provides a method for setting attributes dynamically within a class.
+ * An ant task that provides a method for setting attributes dynamically within
+ * a class.
  *
- * Typically a sub class of this task will have a handle to a class that does some work for it, but
- * in order to make the class reusable, it's properties are factored out into either a config or a
- * build file. The task subclass can use the configureDynamicAttributes method, along with some
- * properties that have been set at runtime to initialize the helper/worker class.
+ * Typically a sub class of this task will have a handle to a class that does
+ * some work for it, but
+ * in order to make the class reusable, it's properties are factored out into
+ * either a config or a
+ * build file. The task subclass can use the configureDynamicAttributes method,
+ * along with some
+ * properties that have been set at runtime to initialize the helper/worker
+ * class.
  *
  * @author Peter Mclaren
  * @author Richard Smith
- * */
+ */
 
-public class DynamicAttributeTask extends Task
-{
+public class DynamicAttributeTask extends Task {
     protected static final Logger LOG = Logger.getLogger(DynamicAttributeTask.class);
 
     /**
      * Look at set methods on a target object and lookup values in project
-     * properties.  If no value found property will not be set but no error
+     * properties. If no value found property will not be set but no error
      * will be thrown.
+     * 
      * @param bean an object to search for setter methods
      */
     public void configureDynamicAttributes(Object bean) {
         Project antProject = getProject();
         Hashtable<?, ?> projectProps = antProject.getProperties();
-        PropertyDescriptor[] props =  PropertyUtils.getPropertyDescriptors(bean);
+        PropertyDescriptor[] props = PropertyUtils.getPropertyDescriptors(bean);
         for (int i = 0; i < props.length; i++) {
             PropertyDescriptor desc = props[i];
             Method setter = desc.getWriteMethod();
@@ -59,8 +64,7 @@ public class DynamicAttributeTask extends Task
                     // there is not all-lowercase property in projectProps, so try the camelCase
                     // version
                     String setterName = setter.getName();
-                    String camelCasePropName =
-                        setterName.substring(3, 4).toLowerCase() + setterName.substring(4);
+                    String camelCasePropName = setterName.substring(3, 4).toLowerCase() + setterName.substring(4);
                     propName = camelCasePropName;
                     propValue = projectProps.get(camelCasePropName);
                 }
@@ -69,8 +73,7 @@ public class DynamicAttributeTask extends Task
                     // still not found, try replacing each capital (after first) in camelCase
                     // to be a dot - i.e. setSrcDataDir -> src.data.dir
                     String setterName = setter.getName();
-                    String camelCasePropName =
-                        setterName.substring(3, 4).toLowerCase() + setterName.substring(4);
+                    String camelCasePropName = setterName.substring(3, 4).toLowerCase() + setterName.substring(4);
                     String dotName = "";
                     for (int j = 0; j < camelCasePropName.length(); j++) {
                         if (Character.isUpperCase(camelCasePropName.charAt(j))) {
@@ -87,7 +90,7 @@ public class DynamicAttributeTask extends Task
                         if (propType.equals(File.class)) {
 
                             String filePropValue = (String) propValue;
-                            //First check to see if we were given a complete file path, if so then
+                            // First check to see if we were given a complete file path, if so then
                             // we can use it directly instead of trying to search for it.
                             File maybeFile = new File(filePropValue);
                             if (maybeFile.exists()) {
@@ -100,7 +103,7 @@ public class DynamicAttributeTask extends Task
                         PropertyUtils.setProperty(bean, propName, propValue);
                     } catch (Exception e) {
                         throw new BuildException("failed to set value for " + propName + " to "
-                                                 + propValue + " in " + bean, e);
+                                + propValue + " in " + bean, e);
                     }
                 }
             }
